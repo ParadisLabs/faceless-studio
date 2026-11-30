@@ -578,6 +578,7 @@ if __name__ == "__main__":
     p.add_argument("--episode", required=True)
     p.add_argument("--topic")
     a = p.parse_args()
+    raise RuntimeError("TrendScope legacy fictional generator is disabled; use phase3_produce.py with a validated research dossier.")
     if not a.topic:
         a.topic = hub.trigger_topic()
     if a.topic:
