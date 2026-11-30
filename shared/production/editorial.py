@@ -11,7 +11,7 @@ from typing import Any
 
 
 TREND_STATUSES = {"confirmed", "developing", "analysis", "disputed"}
-CASE_STATUSES = {"allegation", "charge", "conviction", "unresolved"}
+CASE_STATUSES = {"allegation", "investigation", "charged", "charge", "trial", "convicted", "conviction", "acquitted", "appeal", "overturned", "unresolved", "unknown"}
 PRIMARY_TYPES = {
     "court_record", "official_statement", "official_document",
     "court", "official", "primary", "primary_source",
@@ -187,7 +187,7 @@ def validate_dossier(studio: str, dossier: Any) -> list[str]:
                 if not dossier.get(key):
                     errors.append(f"missing required field: {key}")
             if dossier.get("case_status") not in CASE_STATUSES:
-                errors.append("case_status must distinguish allegation, charge, conviction or unresolved")
+                errors.append("case_status must state the current legal status")
             try:
                 date.fromisoformat(str(dossier.get("as_of_date", "")))
             except ValueError:
@@ -218,6 +218,21 @@ def validate_dossier(studio: str, dossier: Any) -> list[str]:
             errors.append("minor protection not confirmed")
         if dossier.get("sensational") is True:
             errors.append("sensational framing rejected")
+        if not synthetic:
+            timeline = dossier.get("timeline")
+            if not isinstance(timeline, list) or not timeline:
+                errors.append("timeline must contain dated, sourced events")
+            else:
+                for number, event in enumerate(timeline, start=1):
+                    if not isinstance(event, dict):
+                        errors.append(f"timeline event {number} must be an object")
+                        continue
+                    if not str(event.get("date") or "").strip() or not str(event.get("event") or "").strip():
+                        errors.append(f"timeline event {number} needs date and event")
+                    errors.extend(_reference_errors(
+                        _refs(event), index, f"timeline event {number}",
+                        synthetic=False, min_sources=1,
+                    ))
         return errors
 
     if studio == "deep-history":
