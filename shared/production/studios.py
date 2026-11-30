@@ -13,6 +13,7 @@ QA report carries the blocking reasons.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -32,8 +33,10 @@ ALLOWED_CASE_STATUS = {"allegation", "charge", "conviction", "unresolved"}
 TRENDSCOPE_STYLE = "clean editorial technology imagery; no fabricated product screenshots"
 TRUE_CRIME_STYLE = ("restrained evidence-led documentary: maps, courthouse exteriors and "
                     "public exhibits; never victims, minors or gore")
-DEEP_HISTORY_STYLE = ("restrained archival documentary: maps, artefacts, architecture and "
-                      "public-domain photographs; muted palette; no gore, no reenactment violence")
+DEEP_HISTORY_STYLE = ("B1 minimal hand-drawn stick-figure documentary: consistent recurring "
+                      "explorer character, expressive whole-body poses, ink line art on warm paper, "
+                      "one terracotta accent, layered maps/ships/markets/architecture, no photorealism, "
+                      "no gore and no reenactment violence")
 MIN_WORDS_PER_SECOND = 2.0  # 120 wpm floor; short scripts must be rejected, not padded
 
 
@@ -168,7 +171,9 @@ def _make_scenes(script: Dict[str, Any], image_dir: str, audio_dir: str, *,
                  width: int, height: int, total_seconds: float,
                  voice: str, allow_tts: bool,
                  pixabay: Any = None, asset_sources: Optional[Sequence[Any]] = None,
-                 job_id: str = "", visual_style: str = "") -> List[Dict[str, Any]]:
+                 job_id: str = "", visual_style: str = "",
+                 require_assets: bool = False, require_real_tts: bool = False,
+                 visual_engine: str = "") -> List[Dict[str, Any]]:
     raw = script.get("scenes") or script.get("chapters") or []
     if not raw:
         raise ValueError("script has no scenes")
