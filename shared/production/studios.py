@@ -249,6 +249,24 @@ def _make_scenes(script: Dict[str, Any], image_dir: str, audio_dir: str, *,
                     raise RuntimeError(f"no licensed visual asset matched scene {i}: {visual[:100]}")
                 image = _synthetic_image(os.path.join(image_dir, f"scene_{i:02d}.png"),
                                          width, height, visual, i)
+        video_source = None
+        video_meta: Dict[str, Any] = {}
+        if video_broll and free_video_search and free_video_download and visual_engine != "stickman":
+            try:
+                candidates = free_video_search(
+                    visual, cache_dir=video_cache_dir or os.path.join(image_dir, "video-cache"), limit=4)
+                candidate = next((item for item in candidates
+                                  if str(item.get("id") or "") not in used_video_ids
+                                  and float(item.get("relevance") or 0) >= 0.5), None)
+                if candidate:
+                    video_name = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(candidate.get("id") or i))[:70]
+                    video_source = free_video_download(
+                        candidate, os.path.join(image_dir, "broll", f"scene_{i:02d}-{video_name}.mp4"),
+                        max_bytes=20 * 1024 * 1024)
+                    used_video_ids.add(str(candidate.get("id") or ""))
+                    video_meta = candidate
+            except Exception as exc:  # optional licensed B-roll; still image remains the fallback
+                image_error = (image_error + ";" if image_error else "") + "broll:" + type(exc).__name__
         audio = os.path.join(audio_dir, f"scene_{i:02d}.wav")
         spoken = synthesize(narration, audio, voice=voice, allow_network=allow_tts)
         if require_real_tts and spoken.get("mode") != "edge-tts":
@@ -267,6 +285,12 @@ def _make_scenes(script: Dict[str, Any], image_dir: str, audio_dir: str, *,
             "image_page_url": image_page, "image_retrieved_at": image_retrieved,
             "image_style": visual_style, "historical_evidence": False,
             "image_error": image_error,
+            "video_source": video_source,
+            "video_title": str(video_meta.get("title") or ""),
+            "video_source_url": str(video_meta.get("source_url") or ""),
+            "video_license": str(video_meta.get("license") or ""),
+            "video_license_url": str(video_meta.get("license_url") or ""),
+            "video_provider": str(video_meta.get("provider") or ""),
             "audio": audio, "seconds": round(max(target, actual), 3),
             "narration_seconds": float(spoken["seconds"]),
             "narration_mode": spoken["mode"],
