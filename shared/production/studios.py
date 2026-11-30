@@ -186,32 +186,50 @@ def _make_scenes(script: Dict[str, Any], image_dir: str, audio_dir: str, *,
         query = (visual + (" " + visual_style if visual_style else "")).strip()
         image = None
         image_source, image_license, image_sha, image_error = "synthetic", "", "", ""
-        image_author, image_page, image_retrieved = "", "", 0
+        image_author, image_page, image_retrieved, image_license_url = "", "", 0, ""
+        if visual_engine == "stickman":
+            from .stickman import render_stickman_scene
+            image = render_stickman_scene(
+                visual, caption, i, width, height,
+                os.path.join(image_dir, f"scene_{i:02d}.png"))
+            with open(image, "rb") as artwork:
+                image_sha = hashlib.sha256(artwork.read()).hexdigest()
+            image_source = "original-stickman"
+            image_license = "Original procedural artwork by ParadisLabs"
         sources: List[Any] = []
         for source in [pixabay, *(asset_sources or [])]:
             if source is None or source in sources:
                 continue
             if getattr(source, "configured", lambda: False)():
                 sources.append(source)
-        for source in sources:
-            try:
-                asset = source.resolve(query, image_dir, kind="photo", job_id=job_id)
-                image = str(asset["path"])
-                image_source = str(asset.get("source") or getattr(source, "name", "")
-                                     or ("pixabay" if source is pixabay else "stock"))
-                image_license = str(asset.get("license") or "")
-                image_sha = str(asset.get("sha256") or "")
-                image_author = str(asset.get("author") or "")
-                image_page = str(asset.get("page_url") or "")
-                image_retrieved = int(asset.get("retrieved_at") or 0)
-                break
-            except Exception as exc:  # noqa: BLE001 - stock is optional, fallback is labelled
-                image_error = type(exc).__name__
-        if not image:
-            image = _synthetic_image(os.path.join(image_dir, f"scene_{i:02d}.png"),
-                                     width, height, visual, i)
+        if visual_engine != "stickman":
+            for source in sources:
+                try:
+                    asset = source.resolve(query, image_dir, kind="photo", job_id=job_id)
+                    license_label = str(asset.get("license") or "").strip()
+                    if not license_label or license_label.lower().startswith("see "):
+                        raise ValueError("asset did not provide a usable rights statement")
+                    image = str(asset["path"])
+                    image_source = str(asset.get("source") or getattr(source, "name", "")
+                                         or ("pixabay" if source is pixabay else "stock"))
+                    image_license = license_label
+                    image_license_url = str(asset.get("license_url") or "")
+                    image_sha = str(asset.get("sha256") or "")
+                    image_author = str(asset.get("author") or "")
+                    image_page = str(asset.get("page_url") or "")
+                    image_retrieved = int(asset.get("retrieved_at") or 0)
+                    break
+                except Exception as exc:  # noqa: BLE001 - keep trying other licensed sources
+                    image_error = type(exc).__name__
+            if not image:
+                if require_assets:
+                    raise RuntimeError(f"no licensed visual asset matched scene {i}: {visual[:100]}")
+                image = _synthetic_image(os.path.join(image_dir, f"scene_{i:02d}.png"),
+                                         width, height, visual, i)
         audio = os.path.join(audio_dir, f"scene_{i:02d}.wav")
         spoken = synthesize(narration, audio, voice=voice, allow_network=allow_tts)
+        if require_real_tts and spoken.get("mode") != "edge-tts":
+            raise RuntimeError(f"real narration unavailable for scene {i}; synthetic audio is not publishable")
         target = round(max(per, float(spoken["seconds"]) + 0.35), 3)
         actual = probe_duration(audio)
         if actual < target - 0.2:
@@ -221,6 +239,7 @@ def _make_scenes(script: Dict[str, Any], image_dir: str, audio_dir: str, *,
             "index": i, "narration": narration, "caption": caption,
             "visual": str(item.get("visual") or ""), "image": image,
             "image_source": image_source, "image_license": image_license,
+            "image_license_url": image_license_url,
             "image_sha256": image_sha, "image_author": image_author,
             "image_page_url": image_page, "image_retrieved_at": image_retrieved,
             "image_style": visual_style, "historical_evidence": False,
@@ -245,6 +264,7 @@ def _finish(job: Job, studio: str, outdir: str, video_report: Dict[str, Any],
                 "scene": scene["index"],
                 "source": scene.get("image_source", "synthetic"),
                 "license": scene.get("image_license", ""),
+                "license_url": scene.get("image_license_url", ""),
                 "author": scene.get("image_author", ""),
                 "page_url": scene.get("image_page_url", ""),
                 "retrieved_at": scene.get("image_retrieved_at", 0),
