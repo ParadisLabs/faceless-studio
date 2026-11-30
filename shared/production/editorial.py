@@ -134,7 +134,7 @@ def validate_dossier(studio: str, dossier: Any) -> list[str]:
     """Return all evidence-contract violations for a studio dossier."""
     if not isinstance(dossier, dict):
         return ["research dossier must be a JSON object"]
-    synthetic = bool(dossier.get("synthetic"))
+    synthetic = dossier.get("synthetic") is True
     errors: list[str] = []
 
     if studio == "trendscope":
@@ -278,7 +278,7 @@ def validate_script_references(studio: str, script: Any, dossier: dict[str, Any]
     """Ensure every live script scene/chapter traces back to dossier sources."""
     if not isinstance(script, dict):
         return ["script must be a JSON object"]
-    if bool(script.get("synthetic") or dossier.get("synthetic")):
+    if script.get("synthetic") is True or dossier.get("synthetic") is True:
         return []
     sources = dossier.get("sources")
     index, errors = _source_index(
