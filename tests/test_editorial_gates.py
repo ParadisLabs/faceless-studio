@@ -5,6 +5,7 @@ from shared.production.editorial import (
     validate_dossier,
     validate_script_references,
 )
+from shared.production.synthetic import SyntheticLLM
 
 
 def trend_dossier():
@@ -120,6 +121,22 @@ class EditorialGateTests(unittest.TestCase):
         self.assertEqual(validate_dossier("deep-history", dossier), [])
         dossier["timeline"][0]["source_ids"] = ["archive"]
         self.assertTrue(validate_dossier("deep-history", dossier))
+
+    def test_deep_history_script_chapters_must_cite_dossier_sources(self):
+        dossier = history_dossier()
+        script = {"chapters": [{"narration": "A sourced chapter", "source_ids": ["archive"]}]}
+        self.assertEqual(validate_script_references("deep-history", script, dossier), [])
+        script["chapters"][0]["source_ids"] = ["missing"]
+        self.assertTrue(validate_script_references("deep-history", script, dossier))
+
+    def test_all_studio_synthetic_fixtures_pass_without_public_urls(self):
+        llm = SyntheticLLM("offline test")
+        trend = llm.generate_json("trend", schema={"stage": "research"})["data"]
+        crime = llm.generate_json("case", schema={"stage": "dossier"})["data"]
+        history = llm.generate_json("historical chronology", schema={"stage": "research"})["data"]
+        self.assertEqual(validate_dossier("trendscope", trend), [])
+        self.assertEqual(validate_dossier("true-crime", crime), [])
+        self.assertEqual(validate_dossier("deep-history", history), [])
 
     def test_synthetic_fixtures_remain_offline_and_non_publishable(self):
         synthetic = {
