@@ -309,12 +309,13 @@ def trendscope(job: Job, ctx: Dict[str, Any], report: Report = _noop) -> Dict[st
     if not research:
         research = llm.generate_json(
             "STAGE:research\nResearch this technology/trend topic with at least two "
-            "independent sources. For every source return id, HTTPS url, publisher, "
+            "independent sources. Return topic, editorial_angle and discovery_timestamp "
+            "(timezone-aware ISO-8601). For every source return id, HTTPS url, publisher, "
             "published_at (ISO date) and type. For every claim return text, status "
             "(confirmed/developing/analysis/disputed) and at least two source IDs from "
             "different domains. Sources must be no older than 14 days. Never invent "
             "URLs, quotes or statistics.\nTOPIC: " + (job.topic or "AI agents"),
-            schema={"stage": "research", "required": ["sources", "claims"],
+            schema={"stage": "research", "required": ["topic", "editorial_angle", "discovery_timestamp", "sources", "claims"],
                     "types": {"sources": "list", "claims": "list"},
                     "min_items": {"sources": 2, "claims": 2}},
             job_id=job.job_id)["data"]
@@ -401,7 +402,8 @@ def true_crime(job: Job, ctx: Dict[str, Any], report: Report = _noop) -> Dict[st
             "private individuals. No sensationalism, doxxing or invented facts.\nCASE: "
             + (job.topic or "cold case"),
             schema={"stage": "dossier",
-                    "required": ["case_title", "sources", "allegations",
+                    "required": ["case_title", "jurisdiction", "case_status", "as_of_date",
+                                 "timeline", "sources", "allegations",
                                  "victims_protected", "minors_protected", "sensational"],
                     "types": {"case_title": "str", "sources": "list", "allegations": "list"},
                     "min_items": {"sources": 2, "allegations": 1}},
