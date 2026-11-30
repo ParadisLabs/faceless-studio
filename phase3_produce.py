@@ -99,6 +99,8 @@ def main(argv: List[str]) -> int:
             research_dossier = json.loads(dossier_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise SystemExit(f"Could not read research dossier: {exc}") from exc
+        if not isinstance(research_dossier, dict):
+            raise SystemExit("Research dossier must be a JSON object")
         if research_dossier.get("synthetic") is True:
             raise SystemExit("Synthetic dossiers cannot be used for live production")
         dossier_errors = validate_dossier(studio, research_dossier)
