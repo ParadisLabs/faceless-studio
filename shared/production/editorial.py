@@ -113,14 +113,13 @@ def _reference_errors(
     minimum = 1 if synthetic else min_sources
     if len(unique) < minimum:
         errors.append(f"{label} needs at least {minimum} source reference(s)")
-        return errors
     missing = [ref for ref in unique if ref not in index]
     if missing:
         errors.append(f"{label} references unknown source IDs: {', '.join(missing)}")
-        return errors
     if not synthetic:
-        domains = {index[ref]["domain"] for ref in unique}
-        publishers = {index[ref]["publisher"].lower() for ref in unique}
+        known = [ref for ref in unique if ref in index]
+        domains = {index[ref]["domain"] for ref in known}
+        publishers = {index[ref]["publisher"].lower() for ref in known}
         if len(domains) < min_sources:
             errors.append(f"{label} needs {min_sources} independent source domains")
         if len(publishers) < min_sources:
@@ -216,8 +215,8 @@ def validate_dossier(studio: str, dossier: Any) -> list[str]:
             errors.append("victim protection not confirmed")
         if dossier.get("minors_protected") is not True:
             errors.append("minor protection not confirmed")
-        if dossier.get("sensational") is True:
-            errors.append("sensational framing rejected")
+        if dossier.get("sensational") is not False:
+            errors.append("sensational framing must be explicitly rejected")
         if not synthetic:
             timeline = dossier.get("timeline")
             if not isinstance(timeline, list) or not timeline:
