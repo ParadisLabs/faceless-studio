@@ -193,12 +193,15 @@ def _make_scenes(script: Dict[str, Any], image_dir: str, audio_dir: str, *,
                  pixabay: Any = None, asset_sources: Optional[Sequence[Any]] = None,
                  job_id: str = "", visual_style: str = "",
                  require_assets: bool = False, require_real_tts: bool = False,
-                 visual_engine: str = "") -> List[Dict[str, Any]]:
+                 visual_engine: str = "", video_broll: bool = False,
+                 free_video_search: Any = None, free_video_download: Any = None,
+                 video_cache_dir: str = "") -> List[Dict[str, Any]]:
     raw = script.get("scenes") or script.get("chapters") or []
     if not raw:
         raise ValueError("script has no scenes")
     per = max(2.0, total_seconds / len(raw))
     scenes: List[Dict[str, Any]] = []
+    used_video_ids = set()
     for i, item in enumerate(raw, start=1):
         narration = str(item.get("narration") or item.get("text") or "").strip()
         caption = str(item.get("caption") or narration)[:180]
