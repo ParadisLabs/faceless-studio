@@ -361,7 +361,9 @@ def trendscope(job: Job, ctx: Dict[str, Any], report: Report = _noop) -> Dict[st
                           allow_tts=ctx.get("allow_tts", True),
                           pixabay=ctx.get("pixabay"),
                           asset_sources=ctx.get("asset_sources"),
-                          job_id=job.job_id, visual_style=TRENDSCOPE_STYLE)
+                          job_id=job.job_id, visual_style=TRENDSCOPE_STYLE,
+                          require_assets=ctx.get("require_assets", False),
+                          require_real_tts=ctx.get("require_real_tts", False))
     coverage = _coverage(scenes)
     synthetic = bool(research.get("synthetic") or script.get("synthetic"))
     if not synthetic and coverage < 0.5:
@@ -458,7 +460,9 @@ def true_crime(job: Job, ctx: Dict[str, Any], report: Report = _noop) -> Dict[st
                           allow_tts=ctx.get("allow_tts", True),
                           pixabay=ctx.get("pixabay"),
                           asset_sources=ctx.get("asset_sources"),
-                          job_id=job.job_id, visual_style=TRUE_CRIME_STYLE)
+                          job_id=job.job_id, visual_style=TRUE_CRIME_STYLE,
+                          require_assets=ctx.get("require_assets", False),
+                          require_real_tts=ctx.get("require_real_tts", False))
     coverage = _coverage(scenes)
     synthetic = bool(dossier.get("synthetic") or script.get("synthetic"))
     if not synthetic and coverage < 0.5:
@@ -566,7 +570,9 @@ def deep_history(job: Job, ctx: Dict[str, Any], report: Report = _noop) -> Dict[
         height=short["height"], total_seconds=short["seconds"], voice=voice,
         allow_tts=allow_tts, pixabay=ctx.get("pixabay"),
         asset_sources=ctx.get("asset_sources"), job_id=job.job_id,
-        visual_style=DEEP_HISTORY_STYLE)
+        visual_style=DEEP_HISTORY_STYLE,
+        require_real_tts=ctx.get("require_real_tts", False),
+        visual_engine=ctx.get("visual_engine", ""))
     report("rendering", 55, "rendering vertical short")
     short_coverage = _coverage(short_scenes)
     if not synthetic and short_coverage < 0.5:
