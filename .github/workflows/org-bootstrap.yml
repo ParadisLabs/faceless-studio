@@ -1,0 +1,130 @@
+name: Org bootstrap (secrets + probes)
+
+# One-off operational workflow: propagate the organization credentials this
+# repository already holds to ParadisLabs/opshub, then verify what the
+# credentials can actually reach. It never prints a secret value.
+
+on:
+  push:
+    branches: [ops/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: org-bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync-secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Copy deployment credentials into ParadisLabs/opshub
+        env:
+          GH_TOKEN: ${{ secrets.OPSHUB_GITHUB_TOKEN }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GROQ: ${{ secrets.GROQ_API_KEY }}
+          GEMINI: ${{ secrets.GEMINI_API_KEY }}
+          HUB_WEBHOOK: ${{ secrets.HUB_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          repo=ParadisLabs/opshub
+          existing="$(gh secret list --repo "$repo" --json name --jq '.[].name')"
+          copy() {
+            local name="$1" value="$2"
+            if [ -z "$value" ]; then echo "::error::source secret for $name is empty"; return 1; fi
+            if printf '%s\n' "$existing" | grep -qx "$name"; then
+              echo "already present: $name"
+            else
+              printf '%s' "$value" | gh secret set "$name" --repo "$repo" >/dev/null
+              echo "copied: $name"
+            fi
+          }
+          copy CLOUDFLARE_API_TOKEN "$CF_TOKEN"
+          copy CLOUDFLARE_ACCOUNT_ID "$CF_ACCOUNT"
+          copy GROQ_API_KEY "$GROQ"
+          copy GEMINI_API_KEY "$GEMINI"
+          copy HUB_WEBHOOK_SECRET "$HUB_WEBHOOK"
+          copy OPSHUB_GITHUB_TOKEN "$GH_TOKEN"
+          # Secrets that did not exist anywhere yet: generate once, idempotently.
+          generate() {
+            local name="$1" value="$2"
+            if printf '%s\n' "$existing" | grep -qx "$name"; then
+              echo "already present: $name"
+            else
+              printf '%s' "$value" | gh secret set "$name" --repo "$repo" >/dev/null
+              echo "generated: $name"
+            fi
+          }
+          generate TELEGRAM_WEBHOOK_SECRET "$(openssl rand -hex 24)"
+          generate CONNECTIONS_ENCRYPTION_KEY "$(openssl rand -base64 32)"
+          generate HUB_CRON_SECRET "$(openssl rand -hex 24)"
+          echo "--- resulting secret names in $repo ---"
+          gh secret list --repo "$repo" --json name --jq '.[].name' | sort
+
+  probe-cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe Cloudflare account resources
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          api="https://api.cloudflare.com/client/v4"
+          auth=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+          echo "== token verify =="
+          curl -s "${auth[@]}" "$api/user/tokens/verify" | jq -c '{success, status: .result.status, errors: [.errors[]?.code]}'
+          echo "== r2 buckets =="
+          curl -s "${auth[@]}" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets" | jq -c '{success, names: [.result.buckets[]?.name]}'
+          echo "== d1 databases =="
+          curl -s "${auth[@]}" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database" | jq -c '{success, dbs: [.result[]? | {name, uuid}]}'
+          echo "== workers =="
+          curl -s "${auth[@]}" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts" | jq -c '{success, scripts: [.result[]?.id]}'
+          echo "== opshub worker deployments =="
+          curl -s "${auth[@]}" "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/opshub/deployments" | jq -c '{success, latest: [.result.deployments[]? | {created_on, version_id}][0:3]}'
+          echo "== token permission groups =="
+          curl -s "${auth[@]}" "$api/user/tokens/verify" >/dev/null
+          node -v >/dev/null
+
+  probe-llm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe Groq and Gemini with real API calls
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -uo pipefail
+          echo "== groq: models =="
+          curl -s -o /tmp/groq.json -w 'http=%{http_code}\n' \
+            -H "Authorization: Bearer $GROQ_API_KEY" https://api.groq.com/openai/v1/models
+          jq -r '[.data[]?.id] | length as $n | "model_count=\($n)", (.[0:12][]?)' /tmp/groq.json 2>/dev/null || head -c 300 /tmp/groq.json
+          echo "== groq: chat completion =="
+          model="$(jq -r '[.data[]?.id] | map(select(test("llama|gpt-oss|qwen"))) | .[0] // empty' /tmp/groq.json 2>/dev/null)"
+          echo "selected_model=$model"
+          if [ -n "$model" ]; then
+            curl -s -o /tmp/groqchat.json -w 'http=%{http_code}\n' -X POST https://api.groq.com/openai/v1/chat/completions \
+              -H "Authorization: Bearer $GROQ_API_KEY" -H 'content-type: application/json' \
+              -d "{\"model\":\"$model\",\"max_tokens\":16,\"messages\":[{\"role\":\"user\",\"content\":\"reply with OK\"}]}"
+            jq -c '{choices: [.choices[]?.message.content], error: .error.message}' /tmp/groqchat.json
+          fi
+          echo "== gemini: models =="
+          curl -s -o /tmp/gemini.json -w 'http=%{http_code}\n' \
+            -H "x-goog-api-key: $GEMINI_API_KEY" 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=50'
+          jq -r '[.models[]?.name] | length as $n | "model_count=\($n)", (.[0:10][]?)' /tmp/gemini.json 2>/dev/null || head -c 300 /tmp/gemini.json
+          echo "== gemini: generateContent =="
+          gmodel="$(jq -r '[.models[]?.name | sub("models/";"")] | map(select(test("flash"))) | .[0] // empty' /tmp/gemini.json 2>/dev/null)"
+          echo "selected_model=$gmodel"
+          if [ -n "$gmodel" ]; then
+            curl -s -o /tmp/gemgen.json -w 'http=%{http_code}\n' -X POST \
+              -H "x-goog-api-key: $GEMINI_API_KEY" -H 'content-type: application/json' \
+              -d '{"contents":[{"parts":[{"text":"reply with OK"}]}]}' \
+              "https://generativelanguage.googleapis.com/v1beta/models/$gmodel:generateContent"
+            jq -c '{text: [.candidates[]?.content.parts[]?.text], error: .error.message}' /tmp/gemgen.json
+          fi
