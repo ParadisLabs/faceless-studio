@@ -10,12 +10,12 @@ as proof that an episode was produced.
 | Path | Content | Meaning |
 |---|---|---|
 | `memory/series_state.json` | `series_title: "Timber Blood Episode 1"`, `episode_number: 1` | the last written arc claims one episode |
-| `memory/series_state.json.bak` | unresolved merge conflict markers, two versions of "Harvest of Thrones" (`episode_number: 7`) | an earlier arc reached episode 7 in memory, then the file was caught in a merge conflict |
+| `memory/series_state.json.bak` | resolved on 2026-12-10: valid JSON, committed (upstream) version of "Harvest of Thrones" episode 7 kept | an earlier arc reached episode 7 in memory, then the file was caught in a merge conflict |
 | `episodes/` | empty; no episode folder was ever committed | no rendered episode is stored in git |
 | `memory/used_seeds.json` | seed list | used by the legacy engine, not evidence of output |
 
-The `.bak` file cannot be parsed as JSON, so it is history, not state. It should
-be deleted or resolved by the owner.
+The `.bak` file is now valid JSON with a resolution note. It is a backup only;
+the live state is `memory/series_state.json`.
 
 ## What the Actions environment says
 
