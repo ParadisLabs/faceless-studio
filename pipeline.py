@@ -7,6 +7,7 @@ from render_quality import VIDEO_WIDTH, VIDEO_HEIGHT, encoder_args, validate_vid
 socket.setdefaulttimeout(120)
 import hub
 from quota import reserve_image
+import series_memory
 
 ROOT = Path(__file__).parent
 EPS = ROOT / "episodes"
@@ -346,14 +347,13 @@ def cmd_write(ep_id, topic):
         return
     st = load_state()
     limit = series_len()
-    if st and hub.trigger_flag("new_series"):
-        print("[write] OpsHub asked for a new series - archiving the current arc")
-        try:
-            (ROOT / "memory" / "series_state.json").replace(ROOT / "memory" / "series_state.prev.json")
-        except OSError:
-            pass
+    requested_series = str(hub.trigger().get("series_title") or "").strip()[:120]
+    decision = series_memory.plan(st, requested_series, limit, hub.trigger_flag("new_series"))
+    if st and decision["fresh"]:
+        archived = series_memory.archive_current(str(ROOT / "memory"))
+        print(f"[write] new series ({decision['reason']}) - previous arc archived at {archived}")
         st = None
-    fresh = not (st and not st.get("finished") and st.get("episode_number", 0) < limit)
+    fresh = decision["fresh"]
     era = ""
     conflict = ""
     if not fresh:
@@ -377,6 +377,9 @@ def cmd_write(ep_id, topic):
         memory_text = ("START A BRAND NEW SERIES (nothing exists yet). Invent a fresh premise, "
                        f"characters and series title. It will run {limit} episodes, "
                        "so plant seeds for future growth.")
+        if requested_series:
+            memory_text += ("\nThe operator already named this series; use this title exactly: "
+                            + requested_series)
     if topic:
         memory_text += f"\nCreator's brief (follow it): {topic}"
     bible = dict(DEFAULT_BIBLE)
