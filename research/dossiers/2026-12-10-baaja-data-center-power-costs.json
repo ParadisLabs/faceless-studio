@@ -1,0 +1,68 @@
+{
+  "topic": "A new US law makes data centers pay for the power grid they need",
+  "editorial_angle": "Explain the one mechanism in the Bipartisan American Affordability and Jobs Act that a viewer can check: new data center sites that connect to the grid from 3 December 2026 must cover the extra power costs they create, utilities cannot pass those retail costs to other customers, and FERC has 90 days to write the transmission price rule. Keep the difference between a signed law and a written rule explicit.",
+  "discovery_timestamp": "2026-12-10T14:20:00+00:00",
+  "sources": [
+    {
+      "id": "src1",
+      "url": "https://www.whitehouse.gov/briefings-statements/2026/12/congressional-bill-h-r-2347-signed-into-law/",
+      "publisher": "The White House",
+      "published_at": "2026-12-03",
+      "type": "official_statement",
+      "title": "Congressional Bill H.R. 2347 Signed into Law"
+    },
+    {
+      "id": "src2",
+      "url": "https://www.techtarget.com/news/trump-signs-baaja-putting-new-power-costs-on-data-centers/876606",
+      "publisher": "TechTarget",
+      "published_at": "2026-12-07",
+      "type": "news",
+      "title": "Trump signs BAAJA, putting new power costs on data centers"
+    },
+    {
+      "id": "src3",
+      "url": "https://natlawreview.com/article/bipartisan-american-affordability-and-jobs-act-2026-key-data-center-power-and-grid",
+      "publisher": "The National Law Review",
+      "published_at": "2026-12-08",
+      "type": "analysis",
+      "title": "BAAJA Sets New Data Center Electricity and Grid Cost Rules"
+    },
+    {
+      "id": "src4",
+      "url": "https://www.govinfo.gov/content/pkg/BILLS-119hr2347enr/xhtml/BILLS-119hr2347enr.html",
+      "publisher": "U.S. Government Publishing Office",
+      "published_at": "2026-12-03",
+      "type": "official_document",
+      "title": "H.R. 2347 (119th Congress) enrolled bill text"
+    }
+  ],
+  "claims": [
+    {
+      "text": "President Donald Trump signed H.R. 2347, the Bipartisan American Affordability and Jobs Act of 2026, into law on 3 December 2026.",
+      "status": "confirmed",
+      "sources": ["src1", "src2"]
+    },
+    {
+      "text": "Covered data center sites that interconnect with the grid on or after 3 December 2026 must pay the full incremental cost of serving them, and utilities may not allocate that retail incremental cost to other customers.",
+      "status": "confirmed",
+      "sources": ["src2", "src3"]
+    },
+    {
+      "text": "Before building or upgrading generation, transmission or distribution facilities for a covered site, a utility must obtain reasonable financial assurances or contributions, and it must keep recovering the cost if the developer ends the electricity agreement.",
+      "status": "confirmed",
+      "sources": ["src2", "src3"]
+    },
+    {
+      "text": "FERC must revise its transmission pricing policy within 90 days and issue a proposed rule so eligible data center customers pay the embedded cost of transmission plus a reasonable assessment of the incremental cost.",
+      "status": "confirmed",
+      "sources": ["src2", "src3"]
+    },
+    {
+      "text": "The practical cost on a data center depends on rules that are not written yet, because FERC must define which customers count as eligible computational load customers.",
+      "status": "analysis",
+      "sources": ["src3", "src4"]
+    }
+  ],
+  "counter_evidence": "The law sets a policy and a rulemaking schedule, not a fixed charge. The National Law Review notes that FERC must define the eligible customer class, and TechTarget reports that qualifying financial assurances could be letters of credit or parent guarantees. No published figure for a single data center's bill is used here, because no regulator has set one yet.",
+  "synthetic": false
+}
